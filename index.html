@@ -19,10 +19,21 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/dm-sans@5/600.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/dm-mono@5/400.css">
 <script>
-(function(){var d=document.documentElement,m,p;
-try{m=localStorage.getItem('ci-mode')}catch(e){}
-if(!m){m=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'night':'day'}
-d.setAttribute('data-mode',m);})();
+/* Day/night by the visitor's own local clock (their time zone): night from 7pm to 7am.
+   A manual toggle holds only until the next 7am/7pm switch, then the clock takes over again. */
+var CI_NIGHT_FROM=19,CI_DAY_FROM=7;
+function ciClockMode(t){var h=(t||new Date()).getHours();return(h>=CI_NIGHT_FROM||h<CI_DAY_FROM)?'night':'day'}
+function ciNextSwitch(t){var n=new Date(t||new Date()),h=n.getHours(),b=new Date(n);b.setMinutes(0,0,0);
+  if(h<CI_DAY_FROM){b.setHours(CI_DAY_FROM)}else if(h<CI_NIGHT_FROM){b.setHours(CI_NIGHT_FROM)}else{b.setDate(b.getDate()+1);b.setHours(CI_DAY_FROM)}
+  return b.getTime()}
+function ciApply(m){var d=document.documentElement;d.setAttribute('data-mode',m);
+  var c=m==='night'?'#16120F':'#F6F2E8',ms=document.querySelectorAll('meta[name="theme-color"]');
+  for(var i=0;i<ms.length;i++){ms[i].setAttribute('content',c);ms[i].removeAttribute('media')}}
+function ciCurrentMode(){var m,u;try{m=localStorage.getItem('ci-mode');u=+localStorage.getItem('ci-mode-until')}catch(e){}
+  if(m&&u&&Date.now()<u)return m;
+  try{localStorage.removeItem('ci-mode');localStorage.removeItem('ci-mode-until')}catch(e){}
+  return ciClockMode()}
+document.documentElement.setAttribute('data-mode',ciCurrentMode());
 </script>
 <style>
 html{
@@ -287,8 +298,11 @@ footer .wm .c,footer .wm .i{font-size:1rem}
 
 
 <script>
-function ciSet(k,v){var d=document.documentElement;d.setAttribute('data-'+k,v);try{localStorage.setItem('ci-'+k,v)}catch(e){}}
-function ciMode(){ciSet('mode',document.documentElement.getAttribute('data-mode')==='night'?'day':'night')}
+function ciMode(){var m=document.documentElement.getAttribute('data-mode')==='night'?'day':'night';ciApply(m);
+  try{localStorage.setItem('ci-mode',m);localStorage.setItem('ci-mode-until',String(ciNextSwitch()))}catch(e){}}
+ciApply(ciCurrentMode());
+/* Switch on its own at 7am/7pm if the page stays open */
+setInterval(function(){var m=ciCurrentMode();if(document.documentElement.getAttribute('data-mode')!==m)ciApply(m)},60000);
 </script>
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "918f2fcc17864c698368e566fb97dde9"}'></script>
 </body>
